@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("FTELMarket")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+3ba5659b18438215ae526328fe20fda46fb2a8ec")]
 [assembly: System.Reflection.AssemblyProductAttribute("FTELMarket")]
 [assembly: System.Reflection.AssemblyTitleAttribute("FTELMarket")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
