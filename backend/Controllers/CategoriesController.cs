@@ -1,16 +1,33 @@
 using FTELMarket.Models;
+using FTELMarket.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
 namespace FTELMarket.Controllers;
+
 [ApiController]
 [Route("api/categories")]
 public class CategoriesController : ControllerBase
 {
- [HttpGet]
- public ActionResult<List<CategoryResponse>> GetAll() => Ok(new List<CategoryResponse>
- {
- new() { Id = 1, Name = "PlayStation 5" },
- new() { Id = 2, Name = "Nintendo Switch" },
- new() { Id = 3, Name = "Xbox Series X" },
- new() { Id = 4, Name = "PC" },
- });
+    private readonly FtelMarketDbContext _db;
+
+    public CategoriesController(FtelMarketDbContext db)
+    {
+        _db = db;
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<List<CategoryResponse>>> GetAll()
+    {
+        var categories = await _db.Categories
+            .AsNoTracking()
+            .Select(category => new CategoryResponse
+            {
+                Id = category.Id,
+                Name = category.Name
+            })
+            .ToListAsync();
+
+        return Ok(categories);
+    }
 }

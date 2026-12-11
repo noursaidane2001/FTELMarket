@@ -1,144 +1,171 @@
+
 using FTELMarket.Models;
+using FTELMarket.Infrastructure;
+using FTELMarket.Infrastructure.Entities;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
 namespace FTELMarket.Controllers;
+
 [ApiController]
 [Route("api/products")]
 public class ProductsController : ControllerBase
 {
- // Données en mémoire : disparaissent au redémarrage (c'est le but de l'étape 7+)
- private static readonly Dictionary<int, string> CategoryNames = new()
- {
- [1] = "PlayStation 5", [2] = "Nintendo Switch", [3] = "Xbox Series X", [4] = "PC",
- };
- private static readonly List<ProductResponse> Products = new()
- {
-new()
+    // 1. Injection du DbContext
+    private readonly FtelMarketDbContext _db;
+
+    public ProductsController(FtelMarketDbContext db)
+    {
+        _db = db;
+    }
+
+    // 2. GET : récupérer tous les produits
+    [HttpGet]
+    public async Task<ActionResult<List<ProductResponse>>> GetAll()
+    {
+        var products = await _db.Products
+            .AsNoTracking()
+            .Select(p => new ProductResponse
+            {
+                Id = p.Id,
+                Name = p.Name,
+                Description = p.Description,
+                Price = p.Price,
+                Stock = p.Stock,
+                CategoryId = p.CategoryId,
+                CategoryName = p.Category.Name,
+                CreatedAt = p.CreatedAt
+            })
+            .ToListAsync();
+
+        return Ok(products);
+    }
+
+    // 3. POST : créer un produit
+    [HttpPost]
+    public async Task<ActionResult<ProductResponse>> Create(
+        ProductRequest request)
+    {
+        // Vérifier que la catégorie existe
+        var category = await _db.Categories
+            .FindAsync(request.CategoryId);
+
+        if (category is null)
         {
-            Id = 1,
-            Name = "The Last of Us Part II",
-            Description = "Boîte et notice, disque sans rayure.",
-            Price = 19.9m,
-            Stock = 3,
-            CategoryId = 1,
-            CategoryName = "PlayStation 5",
-            CreatedAt = new DateTime(2026, 9, 2, 9, 15, 0, DateTimeKind.Utc)
-        },
-        new()
-        {
-            Id = 2,
-            Name = "Gran Turismo 7",
-            Description = null,
-            Price = 29.9m,
-            Stock = 1,
-            CategoryId = 1,
-            CategoryName = "PlayStation 5",
-            CreatedAt = new DateTime(2026, 9, 5, 14, 30, 0, DateTimeKind.Utc)
-        },
-        new()
-        {
-            Id = 3,
-            Name = "The Legend of Zelda: Tears of the Kingdom",
-            Description = "Cartouche seule.",
-            Price = 39.9m,
-            Stock = 2,
-            CategoryId = 2,
-            CategoryName = "Nintendo Switch",
-            CreatedAt = new DateTime(2026, 9, 8, 10, 0, 0, DateTimeKind.Utc)
-        },
-        new()
-        {
-            Id = 4,
-            Name = "Mario Kart 8 Deluxe",
-            Description = "Complet, très bon état.",
-            Price = 34.9m,
-            Stock = 5,
-            CategoryId = 2,
-            CategoryName = "Nintendo Switch",
-            CreatedAt = new DateTime(2026, 9, 10, 16, 45, 0, DateTimeKind.Utc)
-        },
-        new()
-        {
-            Id = 5,
-            Name = "Halo Infinite",
-            Description = null,
-            Price = 14.9m,
-            Stock = 4,
-            CategoryId = 3,
-            CategoryName = "Xbox Series X",
-            CreatedAt = new DateTime(2026, 9, 12, 11, 20, 0, DateTimeKind.Utc)
-        },
-        new()
-        {
-            Id = 6,
-            Name = "Forza Horizon 5",
-            Description = "Édition standard.",
-            Price = 24.9m,
-            Stock = 0,
-            CategoryId = 3,
-            CategoryName = "Xbox Series X",
-            CreatedAt = new DateTime(2026, 9, 15, 8, 5, 0, DateTimeKind.Utc)
-        },
-        new()
-        {
-            Id = 7,
-            Name = "Baldur’s Gate 3",
-            Description = "Clé physique, coffret collector.",
-            Price = 44.9m,
-            Stock = 1,
-            CategoryId = 4,
-            CategoryName = "PC",
-            CreatedAt = new DateTime(2026, 9, 18, 17, 40, 0, DateTimeKind.Utc)
-        },
-        new()
-        {
-            Id = 8,
-            Name = "Hades",
-            Description = null,
-            Price = 9.9m,
-            Stock = 6,
-            CategoryId = 4,
-            CategoryName = "PC",
-            CreatedAt = new DateTime(2026, 9, 21, 13, 10, 0, DateTimeKind.Utc)
+            return BadRequest(new
+            {
+                message = "La catégorie n'existe pas."
+            });
         }
- };
- private static int _nextId = 3;
- [HttpGet]
- public ActionResult<List<ProductResponse>> GetAll() => Ok(Products);
- [HttpPost]
- public ActionResult<ProductResponse> Create(ProductRequest request)
- {
- if (!CategoryNames.TryGetValue(request.CategoryId, out var categoryName))
- return BadRequest(new { message = "La catégorie n'existe pas." });
- var product = new ProductResponse
- {
- Id = _nextId++, Name = request.Name, Description = request.Description,
- Price = request.Price, Stock = request.Stock, CategoryId = request.CategoryId,
- CategoryName = categoryName, CreatedAt = DateTime.UtcNow,
- };
- Products.Add(product);
- return Created($"/api/products/{product.Id}", product);
- }
- [HttpPut("{id:int}")]
- public ActionResult<ProductResponse> Update(int id, ProductRequest request)
- {
- var product = Products.FirstOrDefault(p => p.Id == id);
- if (product is null) return NotFound(new { message = "Produit introuvable." });
- if (!CategoryNames.TryGetValue(request.CategoryId, out var categoryName))
- return BadRequest(new { message = "La catégorie n'existe pas." });
- product.Name = request.Name;
- product.Description = request.Description;
- product.Price = request.Price;
- product.Stock = request.Stock;
- product.CategoryId = request.CategoryId;
- product.CategoryName = categoryName;
- return Ok(product);
- }
- [HttpDelete("{id:int}")]
- public IActionResult Delete(int id)
- {
- var product = Products.FirstOrDefault(p => p.Id == id);
- if (product is null) return NotFound(new { message = "Produit introuvable." });
- Products.Remove(product);
- return NoContent();
- }
+
+        // Créer une entité Product
+        var product = new Product
+        {
+            Name = request.Name,
+            Description = request.Description,
+            Price = request.Price,
+            Stock = request.Stock,
+            CategoryId = category.Id,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        // Ajouter le produit à la base
+        _db.Products.Add(product);
+
+        // Enregistrer dans PostgreSQL
+        await _db.SaveChangesAsync();
+
+        // Construire la réponse API
+        var response = new ProductResponse
+        {
+            Id = product.Id,
+            Name = product.Name,
+            Description = product.Description,
+            Price = product.Price,
+            Stock = product.Stock,
+            CategoryId = product.CategoryId,
+            CategoryName = category.Name,
+            CreatedAt = product.CreatedAt
+        };
+
+        return Created($"/api/products/{product.Id}", response);
+    }
+
+    // 4. PUT : modifier un produit
+    [HttpPut("{id:int}")]
+    public async Task<ActionResult<ProductResponse>> Update(
+        int id,
+        ProductRequest request)
+    {
+        // Chercher le produit
+        var product = await _db.Products.FindAsync(id);
+
+        if (product is null)
+        {
+            return NotFound(new
+            {
+                message = "Produit introuvable."
+            });
+        }
+
+        // Vérifier la catégorie
+        var category = await _db.Categories
+            .FindAsync(request.CategoryId);
+
+        if (category is null)
+        {
+            return BadRequest(new
+            {
+                message = "La catégorie n'existe pas."
+            });
+        }
+
+        // Modifier les propriétés
+        product.Name = request.Name;
+        product.Description = request.Description;
+        product.Price = request.Price;
+        product.Stock = request.Stock;
+        product.CategoryId = category.Id;
+
+        // Enregistrer les modifications
+        await _db.SaveChangesAsync();
+
+        var response = new ProductResponse
+        {
+            Id = product.Id,
+            Name = product.Name,
+            Description = product.Description,
+            Price = product.Price,
+            Stock = product.Stock,
+            CategoryId = product.CategoryId,
+            CategoryName = category.Name,
+            CreatedAt = product.CreatedAt
+        };
+
+        return Ok(response);
+    }
+
+    // 5. DELETE : supprimer un produit
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        // Chercher le produit
+        var product = await _db.Products.FindAsync(id);
+
+        if (product is null)
+        {
+            return NotFound(new
+            {
+                message = "Produit introuvable."
+            });
+        }
+
+        // Supprimer le produit
+        _db.Products.Remove(product);
+
+        // Enregistrer la suppression
+        await _db.SaveChangesAsync();
+
+        return NoContent();
+    }
 }

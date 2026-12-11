@@ -1,11 +1,16 @@
 
 namespace FTELMarket;
+using FTELMarket.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 public partial class Program
 {
  private static void Main(string[] args)
  {
  var builder = WebApplication.CreateBuilder(args);
  builder.Services.AddControllers();
+ builder.Services.AddDbContext<FtelMarketDbContext>(options =>
+options.UseNpgsql(
+builder.Configuration.GetConnectionString("FtelMarket")));
  builder.Services.AddOpenApi();
  // CORS : on autorise UNIQUEMENT l'origine du front
  builder.Services.AddCors(options =>
